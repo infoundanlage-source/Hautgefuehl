@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.3.0 – Design-Politur & Mitarbeiter-Zuordnung (14.06.2026)
+
+### ✨ Design
+- Zweischichtige Schatten auf Karten für mehr Tiefe
+- Micro-Interaktionen: Tap-/Hover-Effekte auf Karten, Buttons, Chips
+- Hero mit tieferem Verlauf, zwei Lichtkreisen, stärkerem Schatten
+- Bottom-Nav mit Glas-Blur (saturate)
+- Aktiver Chip-Fehler behoben (harte Linie unter dem Schatten entfernt)
+
+### 🐛 Fehler behoben
+- Splash-Logo sitzt jetzt zuverlässig mittig (auch beim ersten Start)
+
+### 🆕 Funktionen
+- **Pro → Leistungen**: Preise/Dauer bearbeiten, neue Leistungen hinzufügen, löschen (mit Bestätigung); Leistungen jetzt im App-Status (wirken überall)
+- **Pro → Termine**: Buchungen nach Mitarbeiterin gruppiert, Filter-Chips (Alle/Regina/Selma/Anna), Gruppen-Kopf mit Termin-Zähler, farbiger Balken pro Termin
+- Mitarbeiter als eigene Datenstruktur (`INIT_STAFF` → Status `staff`), vorbereitet für dynamische Staff-Tabelle aus Google Sheets
+
+### 📄 Doku
+- `GOOGLE_SHEETS_SCHEMA.md`: neue Tabelle **"Staff"** (Mitarbeiter dynamisch anlegen/erweitern)
+- `APPS_SCRIPT_TEMPLATE.gs`: `getStaff()` + `action=getStaff` im doGet-Handler
+
 ## v0.2.1 – Bugfix Release (12.06.2026)
 
 ### 🐛 Fehler behoben

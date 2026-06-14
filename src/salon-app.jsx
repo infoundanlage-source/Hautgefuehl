@@ -8,7 +8,13 @@ const CATEGORIES = [
   { id:"wimpern", name:"Wimpern & Gesicht", sub:"Wimpern, Augenbrauen & Aquafacial", color:"#FDE8F4", accent:"#DB2777", icon:Eye, specialist:"Selma" },
   { id:"naegel", name:"Nägel & Fuß", sub:"Nail Design, Maniküre & Fußpflege", color:"#E8F4FD", accent:"#0284C7", icon:Sparkles, specialist:"Anna" },
 ];
-const SERVICES = [
+// Mitarbeiter – später aus Google-Sheets-Tabelle "Staff" ladbar/erweiterbar
+const INIT_STAFF = [
+  { id:1, name:"Regina", role:"Laser & Tattoo", cat:"laser", color:"#F3E8FF", accent:"#9333EA" },
+  { id:2, name:"Selma", role:"Wimpern & Gesicht", cat:"wimpern", color:"#FDE8F4", accent:"#DB2777" },
+  { id:3, name:"Anna", role:"Nägel & Fuß", cat:"naegel", color:"#E8F4FD", accent:"#0284C7" },
+];
+const INIT_SERVICES = [
   {id:1,name:"Laser Haarentfernung (Achseln)",dur:15,price:50,cat:"laser"},
   {id:2,name:"Laser Haarentfernung (Unterarme)",dur:35,price:90,cat:"laser"},
   {id:3,name:"Laser Haarentfernung (Oberschenkel)",dur:40,price:85,cat:"laser"},
@@ -147,11 +153,14 @@ export default function HautgefuehlApp(){
   const [showMail,setShowMail]=useState(false);
   // data
   const [bookings,setBookings]=useState(INIT_BOOKINGS);
+  const [services,setServices]=useState(INIT_SERVICES);
   const [promos,setPromos]=useState([
     {id:1,title:"Sommer-Aktion 🌸",text:"15% Rabatt auf alle Wimpernbehandlungen im Juni!",discount:15,category:"wimpern",active:true,expires:"30.06.2026"},
   ]);
   // pro
   const [proTab,setProTab]=useState("overview");
+  const [staff,setStaff]=useState(INIT_STAFF);
+  const [staffFilter,setStaffFilter]=useState("all");
   // modals
   const [modal,setModal]=useState(null); // null | "cancel" | "rebook" | "newBooking" | "newPromo" | "editPromo"
   const [activeBooking,setActiveBooking]=useState(null);
@@ -164,10 +173,13 @@ export default function HautgefuehlApp(){
   // new promo form
   const [np,setNp]=useState({title:"",text:"",discount:"",category:"",expires:""});
   const [editPromoId,setEditPromoId]=useState(null);
+  // service editor
+  const [svcForm,setSvcForm]=useState({name:"",price:"",dur:"",cat:""});
+  const [editSvcId,setEditSvcId]=useState(null);
 
   useEffect(()=>{const t=setTimeout(()=>setSplash(false),2800);return()=>clearTimeout(t);},[]);
 
-  const revenue=bookings.filter(b=>b.status==="confirmed").reduce((s,b)=>s+(b.price??SERVICES.find(sv=>sv.name===b.service)?.price??0),0);
+  const revenue=bookings.filter(b=>b.status==="confirmed").reduce((s,b)=>s+(b.price??services.find(sv=>sv.name===b.service)?.price??0),0);
   const emailOk=/^\S+@\S+\.\S+$/.test(form.email);
   // Wochen-Chart aus echten Buchungen (aktuelle Woche, Mo–So)
   const weekCounts=(()=>{const t=new Date();const mon=new Date(t.getFullYear(),t.getMonth(),t.getDate()-((t.getDay()+6)%7));const arr=[0,0,0,0,0,0,0];bookings.forEach(b=>{if(b.status==="cancelled")return;const d=new Date(b.date+"T00:00:00");const diff=Math.round((d-mon)/86400000);if(diff>=0&&diff<7)arr[diff]++;});return arr;})();
@@ -210,7 +222,7 @@ export default function HautgefuehlApp(){
   }
   function createAdminBooking(){
     if(!nb.client||!nb.svcId||!nb.day||!nb.time)return;
-    const svc=SERVICES.find(s=>s.id===parseInt(nb.svcId));
+    const svc=services.find(s=>s.id===parseInt(nb.svcId));
     const cat=CATEGORIES.find(c=>c.id===nb.catId);
     setBookings(p=>[...p,{id:Math.max(0,...p.map(b=>b.id))+1,client:nb.client,service:svc.name,specialist:cat?.specialist||"",date:`${nb.calY}-${String(nb.calM+1).padStart(2,"0")}-${String(nb.day).padStart(2,"0")}`,time:nb.time,dur:svc.dur,price:svc.price,status:"confirmed"}]);
     setNb({client:"",catId:"",svcId:"",day:null,time:"",calY:NOW.getFullYear(),calM:NOW.getMonth()});
@@ -227,14 +239,26 @@ export default function HautgefuehlApp(){
   }
   function openEditPromo(pr){setEditPromoId(pr.id);setNp({title:pr.title,text:pr.text,discount:String(pr.discount),category:pr.category,expires:pr.expires||""});setModal("newPromo");}
 
-  const nbCatSvcs=nb.catId?SERVICES.filter(s=>s.cat===nb.catId):[];
+  // Leistungen verwalten
+  function openNewSvc(catId){setEditSvcId(null);setSvcForm({name:"",price:"",dur:"",cat:catId||"laser"});setModal("svc");}
+  function openEditSvc(s){setEditSvcId(s.id);setSvcForm({name:s.name,price:String(s.price),dur:String(s.dur),cat:s.cat});setModal("svc");}
+  function saveSvc(){
+    if(!svcForm.name||!svcForm.price||!svcForm.dur||!svcForm.cat)return;
+    const data={name:svcForm.name.trim(),price:Number(svcForm.price)||0,dur:Number(svcForm.dur)||0,cat:svcForm.cat};
+    if(editSvcId){setServices(p=>p.map(s=>s.id===editSvcId?{...s,...data}:s));}
+    else{setServices(p=>[...p,{id:Math.max(0,...p.map(s=>s.id))+1,...data}]);}
+    setSvcForm({name:"",price:"",dur:"",cat:""});setEditSvcId(null);setModal(null);
+  }
+  function deleteSvc(id){if(window.confirm("Diese Leistung wirklich löschen?"))setServices(p=>p.filter(s=>s.id!==id));}
+
+  const nbCatSvcs=nb.catId?services.filter(s=>s.cat===nb.catId):[];
 
   // ── SPLASH ──
   if(splash)return(
-    <div style={{minHeight:"100vh",background:"linear-gradient(160deg,#FDF0F8 0%,#F3E8FF 50%,#FDE8F4 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"serif",maxWidth:430,margin:"0 auto"}}>
+    <div style={{minHeight:"100vh",width:"100%",background:"linear-gradient(160deg,#FDF0F8 0%,#F3E8FF 50%,#FDE8F4 100%)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"serif",maxWidth:430,margin:"0 auto"}}>
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');@keyframes fadeIn{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}*{box-sizing:border-box}`}</style>
-      <div style={{animation:"fadeIn 1s ease 0.3s both",textAlign:"center"}}>
-        <img src={LOGO} alt="Logo" style={{width:180,height:180,borderRadius:"50%",objectFit:"cover",boxShadow:"0 20px 60px rgba(139,79,122,0.25)",border:"4px solid white"}}/>
+      <div style={{animation:"fadeIn 1s ease 0.3s both",width:"100%",display:"flex",flexDirection:"column",alignItems:"center",textAlign:"center"}}>
+        <img src={LOGO} alt="Logo" style={{display:"block",width:180,height:180,borderRadius:"50%",objectFit:"cover",boxShadow:"0 20px 60px rgba(139,79,122,0.25)",border:"4px solid white"}}/>
         <div style={{fontFamily:"Cormorant Garamond,serif",fontSize:38,fontWeight:600,color:"#6B2F5E",marginTop:24,letterSpacing:1,animation:"slideUp 0.8s ease 0.8s both"}}>Hautgefühl</div>
         <div style={{fontFamily:"Plus Jakarta Sans,sans-serif",fontSize:12,color:"#9B6B90",letterSpacing:3,marginTop:6,animation:"slideUp 0.8s ease 1s both"}}>BEAUTY SALON · WARBURG</div>
         <div style={{marginTop:44,display:"flex",gap:8,justifyContent:"center",animation:"slideUp 0.8s ease 1.2s both"}}>
@@ -247,29 +271,43 @@ export default function HautgefuehlApp(){
   return(
     <div style={{maxWidth:430,margin:"0 auto",minHeight:"100vh",background:"#FFFBFF",fontFamily:"Plus Jakarta Sans,sans-serif",display:"flex",flexDirection:"column",position:"relative"}}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
         @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
         @keyframes slideUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
         @keyframes scaleIn{from{opacity:0;transform:scale(0.95)}to{opacity:1;transform:scale(1)}}
-        .ani{animation:fadeIn 0.35s ease both}
-        .card{background:#fff;border-radius:24px;box-shadow:0 2px 16px rgba(107,47,94,0.07)}
-        .chip{border-radius:50px;padding:8px 16px;font-size:12px;font-weight:600;cursor:pointer;border:2px solid transparent;font-family:inherit;transition:all 0.18s;background:#F3EDF7;color:#6B2F5E}
-        .chip.on{background:#6B2F5E;color:#fff}
-        .fab{background:linear-gradient(135deg,#8B4F7A,#B06E9E);color:#fff;border:none;border-radius:18px;padding:16px 32px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 4px 20px rgba(139,79,122,0.4);transition:all 0.2s;width:100%;letter-spacing:0.3px}
+        @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
+        .ani{animation:fadeIn 0.4s cubic-bezier(0.22,1,0.36,1) both}
+        .card{background:#fff;border-radius:24px;box-shadow:0 1px 2px rgba(107,47,94,0.04),0 6px 20px rgba(107,47,94,0.06);transition:transform 0.22s cubic-bezier(0.22,1,0.36,1),box-shadow 0.22s ease}
+        .card-tap{cursor:pointer}
+        .card-tap:active{transform:scale(0.985)}
+        .card-tap:hover{box-shadow:0 2px 4px rgba(107,47,94,0.05),0 12px 32px rgba(107,47,94,0.1)}
+        .chip{border-radius:50px;padding:9px 17px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid transparent;font-family:inherit;transition:all 0.2s cubic-bezier(0.22,1,0.36,1);background:#F3EDF7;color:#6B2F5E}
+        .chip:active{transform:scale(0.94)}
+        .chip.on{background:#6B2F5E;color:#fff;border-color:#6B2F5E;box-shadow:0 6px 16px -4px rgba(107,47,94,0.4)}
+        .fab{background:linear-gradient(135deg,#8B4F7A,#B06E9E);color:#fff;border:none;border-radius:18px;padding:16px 32px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 6px 20px rgba(139,79,122,0.38),inset 0 1px 0 rgba(255,255,255,0.18);transition:transform 0.2s cubic-bezier(0.22,1,0.36,1),box-shadow 0.2s ease;width:100%;letter-spacing:0.3px}
+        .fab:hover{box-shadow:0 10px 28px rgba(139,79,122,0.45),inset 0 1px 0 rgba(255,255,255,0.18)}
+        .fab:active{transform:scale(0.97)}
         .fab-ghost{background:#F3EDF7;color:#6B2F5E;border:none;border-radius:14px;padding:12px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:all 0.2s}
-        .fab-red{background:#FEE2E2;color:#DC2626;border:none;border-radius:14px;padding:12px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
-        .fab-red-solid{background:#DC2626;color:#fff;border:none;border-radius:14px;padding:12px 20px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;width:100%}
+        .fab-ghost:active{transform:scale(0.96)}
+        .fab-red{background:#FEE2E2;color:#DC2626;border:none;border-radius:14px;padding:12px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:all 0.2s}
+        .fab-red:active{transform:scale(0.96)}
+        .fab-red-solid{background:#DC2626;color:#fff;border:none;border-radius:14px;padding:12px 20px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;width:100%;box-shadow:0 4px 14px rgba(220,38,38,0.3);transition:all 0.2s}
+        .fab-red-solid:active{transform:scale(0.97)}
         .fab-green{background:#D1FAE5;color:#065F46;border:none;border-radius:14px;padding:12px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
-        .fab-sm{background:#6B2F5E;color:#fff;border:none;border-radius:14px;padding:12px 20px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;width:100%}
-        input,select,textarea{background:#F7F2FC;border:2px solid transparent;border-radius:14px;padding:12px 16px;color:#1C1B1F;font-size:14px;width:100%;outline:none;font-family:inherit;transition:all 0.2s;resize:none}
+        .fab-sm{background:#6B2F5E;color:#fff;border:none;border-radius:14px;padding:12px 20px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;width:100%;box-shadow:0 4px 14px rgba(107,47,94,0.3);transition:all 0.2s}
+        .fab-sm:active{transform:scale(0.97)}
+        input,select,textarea{background:#F7F2FC;border:1.5px solid transparent;border-radius:14px;padding:13px 16px;color:#1C1B1F;font-size:14px;width:100%;outline:none;font-family:inherit;transition:all 0.2s;resize:none}
         input:focus,select:focus,textarea:focus{border-color:#8B4F7A;background:#fff;box-shadow:0 0 0 4px rgba(139,79,122,0.1)}
         input::placeholder,textarea::placeholder{color:#A89BB0}
-        .bnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:rgba(255,251,255,0.95);backdrop-filter:blur(20px);border-top:1px solid #F3EDF7;display:flex;padding:8px 0 16px;z-index:100}
+        .bnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:rgba(255,251,255,0.85);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);border-top:1px solid rgba(243,237,247,0.8);display:flex;padding:8px 0 16px;z-index:100;box-shadow:0 -4px 24px rgba(107,47,94,0.06)}
         .bnav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:600;cursor:pointer;border:none;background:none;font-family:inherit;padding:8px 0;transition:all 0.2s}
-        .svc-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;cursor:pointer;transition:all 0.15s;border:2px solid transparent;background:#FAFAFA}
-        .svc-row:hover{background:#FDF0F8}
-        .bk-card{border-radius:20px;padding:16px;margin-bottom:10px;background:#fff;box-shadow:0 2px 12px rgba(107,47,94,0.07)}
-        .day-btn{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;transition:all 0.15s;font-family:inherit;border:none;background:transparent;color:#1C1B1F}
+        .bnav-btn:active{transform:scale(0.92)}
+        .svc-row{display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:18px;cursor:pointer;transition:all 0.2s cubic-bezier(0.22,1,0.36,1);border:1.5px solid transparent;background:#FAFAFA}
+        .svc-row:hover{background:#FDF0F8;transform:translateX(2px)}
+        .svc-row:active{transform:scale(0.99)}
+        .bk-card{border-radius:20px;padding:16px;margin-bottom:10px;background:#fff;box-shadow:0 1px 2px rgba(107,47,94,0.04),0 4px 16px rgba(107,47,94,0.06)}
+        .day-btn{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;transition:all 0.2s cubic-bezier(0.22,1,0.36,1);font-family:inherit;border:none;background:transparent;color:#1C1B1F}
+        .day-btn:active{transform:scale(0.88)}
       `}</style>
 
       {/* ── HOME ── */}
@@ -291,7 +329,7 @@ export default function HautgefuehlApp(){
 
           {/* Active Promos Banner */}
           {activePromos.map(promo=>(
-            <div key={promo.id} style={{background:"linear-gradient(135deg,#FFF7ED,#FDE8F4)",borderRadius:24,padding:"16px 20px",marginBottom:14,border:"2px solid #FBBF2430",position:"relative",overflow:"hidden"}}>
+            <div key={promo.id} style={{background:"linear-gradient(135deg,#FFF7ED,#FDE8F4)",borderRadius:24,padding:"16px 20px",marginBottom:14,border:"1.5px solid rgba(251,191,36,0.25)",position:"relative",overflow:"hidden",boxShadow:"0 4px 18px rgba(245,158,11,0.12)"}}>
               <div style={{position:"absolute",top:-15,right:-15,width:80,height:80,borderRadius:"50%",background:"rgba(251,191,36,0.15)"}}/>
               <div style={{display:"flex",alignItems:"center",gap:10}}>
                 <div style={{background:"#FEF3C7",borderRadius:12,width:40,height:40,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
@@ -308,18 +346,21 @@ export default function HautgefuehlApp(){
           ))}
 
           {/* Hero */}
-          <div style={{background:"linear-gradient(135deg,#6B2F5E 0%,#9B4F85 50%,#C084A8 100%)",borderRadius:32,padding:"28px 24px",marginBottom:20,position:"relative",overflow:"hidden"}}>
-            <div style={{position:"absolute",top:-30,right:-30,width:160,height:160,borderRadius:"50%",background:"rgba(255,255,255,0.08)"}}/>
-            <div style={{fontSize:11,color:"rgba(255,255,255,0.7)",letterSpacing:2,fontWeight:600,marginBottom:8}}>HAUPTSTRASSE 82 · WARBURG</div>
-            <div style={{fontFamily:"Cormorant Garamond,serif",fontSize:28,color:"#fff",lineHeight:1.25,marginBottom:8}}>Schönheit,<br/><em>die man fühlt.</em></div>
-            <div style={{fontSize:12,color:"rgba(255,255,255,0.7)",marginBottom:20}}>Mo–Fr 9–19 · Sa 9–14 Uhr</div>
-            <button className="fab" onClick={()=>navTo("book")} style={{background:"rgba(255,255,255,0.95)",color:"#6B2F5E",boxShadow:"none",width:"auto",padding:"12px 26px",fontSize:14}}>Termin buchen →</button>
+          <div style={{background:"linear-gradient(140deg,#5C2752 0%,#6B2F5E 35%,#9B4F85 75%,#C084A8 100%)",borderRadius:32,padding:"30px 26px",marginBottom:22,position:"relative",overflow:"hidden",boxShadow:"0 12px 40px rgba(107,47,94,0.32),inset 0 1px 0 rgba(255,255,255,0.12)"}}>
+            <div style={{position:"absolute",top:-40,right:-30,width:170,height:170,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,0.14),transparent 70%)"}}/>
+            <div style={{position:"absolute",bottom:-50,left:-40,width:140,height:140,borderRadius:"50%",background:"radial-gradient(circle,rgba(255,255,255,0.08),transparent 70%)"}}/>
+            <div style={{position:"relative"}}>
+              <div style={{fontSize:11,color:"rgba(255,255,255,0.75)",letterSpacing:2.5,fontWeight:700,marginBottom:10}}>HAUPTSTRASSE 82 · WARBURG</div>
+              <div style={{fontFamily:"Cormorant Garamond,serif",fontSize:32,fontWeight:600,color:"#fff",lineHeight:1.2,marginBottom:10,letterSpacing:0.3}}>Schönheit,<br/><em style={{fontWeight:600}}>die man fühlt.</em></div>
+              <div style={{fontSize:12,color:"rgba(255,255,255,0.72)",marginBottom:22,fontWeight:500}}>Mo–Fr 9–19 · Sa 9–14 Uhr</div>
+              <button className="fab" onClick={()=>navTo("book")} style={{background:"rgba(255,255,255,0.96)",color:"#6B2F5E",boxShadow:"0 6px 18px rgba(0,0,0,0.14)",width:"auto",padding:"13px 28px",fontSize:14}}>Termin buchen →</button>
+            </div>
           </div>
 
-          <div style={{fontSize:12,fontWeight:700,color:"#2D1A27",letterSpacing:1,marginBottom:12}}>BEHANDLUNGEN</div>
+          <div style={{fontSize:12,fontWeight:800,color:"#2D1A27",letterSpacing:1.2,marginBottom:12}}>BEHANDLUNGEN</div>
           {CATEGORIES.map(cat=>{const Ic=cat.icon;return(
-            <div key={cat.id} className="card" style={{padding:18,display:"flex",alignItems:"center",gap:14,marginBottom:10,cursor:"pointer"}} onClick={()=>{navTo("book");setSelCat(cat);setSelSvc(null);}}>
-              <div style={{width:52,height:52,borderRadius:16,background:cat.color,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic size={22} color={cat.accent} strokeWidth={1.8}/></div>
+            <div key={cat.id} className="card card-tap" style={{padding:18,display:"flex",alignItems:"center",gap:14,marginBottom:10}} onClick={()=>{navTo("book");setSelCat(cat);setSelSvc(null);}}>
+              <div style={{width:52,height:52,borderRadius:16,background:cat.color,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,boxShadow:`inset 0 0 0 1px ${cat.accent}1A`}}><Ic size={22} color={cat.accent} strokeWidth={1.8}/></div>
               <div style={{flex:1}}>
                 <div style={{fontWeight:700,fontSize:14,color:"#1C1B1F"}}>{cat.name}</div>
                 <div style={{fontSize:12,color:"#79607A",marginTop:2}}>{cat.sub}</div>
@@ -362,12 +403,12 @@ export default function HautgefuehlApp(){
                   <div className="card" style={{padding:16,cursor:"pointer",border:`2px solid ${open?cat.accent:"transparent"}`,transition:"all 0.2s"}} onClick={()=>{if(open){setSelCat(null);setSelSvc(null);}else{setSelCat(cat);if(selSvc&&selSvc.cat!==cat.id)setSelSvc(null);}}}>
                     <div style={{display:"flex",alignItems:"center",gap:12}}>
                       <div style={{width:46,height:46,borderRadius:14,background:cat.color,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic size={20} color={cat.accent}/></div>
-                      <div style={{flex:1}}><div style={{fontWeight:700,fontSize:14,color:"#1C1B1F"}}>{cat.name}</div><div style={{fontSize:12,color:"#79607A",marginTop:1}}>{cat.specialist} · {SERVICES.filter(s=>s.cat===cat.id).length} Leistungen</div></div>
+                      <div style={{flex:1}}><div style={{fontWeight:700,fontSize:14,color:"#1C1B1F"}}>{cat.name}</div><div style={{fontSize:12,color:"#79607A",marginTop:1}}>{cat.specialist} · {services.filter(s=>s.cat===cat.id).length} Leistungen</div></div>
                       <ChevronDown size={16} color={cat.accent} style={{transform:open?"rotate(180deg)":"none",transition:"0.2s"}}/>
                     </div>
                   </div>
                   {open&&<div style={{marginTop:6,display:"flex",flexDirection:"column",gap:6,animation:"fadeIn 0.2s ease"}}>
-                    {SERVICES.filter(s=>s.cat===cat.id).map(svc=>(
+                    {services.filter(s=>s.cat===cat.id).map(svc=>(
                       <div key={svc.id} className="svc-row" style={{background:selSvc?.id===svc.id?cat.color:"#FAFAFA",borderColor:selSvc?.id===svc.id?cat.accent:"transparent"}} onClick={()=>{setSelSvc(svc);setSelDay(null);setSelTime(null);}}>
                         <div style={{flex:1}}><div style={{fontWeight:600,fontSize:14,color:"#1C1B1F"}}>{svc.name}</div><div style={{fontSize:11,color:"#79607A"}}>{svc.dur} Min</div></div>
                         <div style={{fontWeight:800,fontSize:15,color:cat.accent}}>{svc.price}€</div>
@@ -577,33 +618,61 @@ export default function HautgefuehlApp(){
 
           {/* TERMINE (Booking Management) */}
           {proTab==="bookings"&&(
-            <div>
-              <div style={{fontSize:11,fontWeight:700,color:"#A89BB0",marginBottom:14,letterSpacing:1}}>ALLE TERMINE ({bookings.length})</div>
-              {bookings.map(b=>{
-                const cancelled=b.status==="cancelled";
+            <div className="ani">
+              {/* Mitarbeiter-Filter */}
+              <div style={{display:"flex",gap:8,marginBottom:16,overflowX:"auto",paddingBottom:4}}>
+                <button className={`chip${staffFilter==="all"?" on":""}`} onClick={()=>setStaffFilter("all")}>Alle</button>
+                {staff.map(st=>(
+                  <button key={st.id} className={`chip${staffFilter===st.name?" on":""}`} onClick={()=>setStaffFilter(st.name)} style={{display:"flex",alignItems:"center",gap:6,whiteSpace:"nowrap"}}>
+                    <span style={{width:8,height:8,borderRadius:"50%",background:st.accent,display:"inline-block"}}/>{st.name}
+                  </button>
+                ))}
+              </div>
+
+              {(staffFilter==="all"?staff:staff.filter(s=>s.name===staffFilter)).map(st=>{
+                const list=bookings.filter(b=>b.specialist===st.name);
+                const active=list.filter(b=>b.status!=="cancelled");
                 return(
-                  <div key={b.id} className="bk-card" style={{opacity:cancelled?0.55:1}}>
-                    <div style={{display:"flex",justifyContent:"space-between",marginBottom:10}}>
-                      <div style={{fontWeight:800,fontSize:15,color:"#1C1B1F"}}>{b.client}</div>
-                      <span style={{background:cancelled?"#F3F4F6":b.status==="confirmed"?"#D1FAE5":"#FEF3C7",color:cancelled?"#6B7280":b.status==="confirmed"?"#065F46":"#92400E",borderRadius:8,padding:"3px 10px",fontSize:11,fontWeight:700}}>
-                        {cancelled?"Storniert":b.status==="confirmed"?"Bestätigt":"Ausstehend"}
-                      </span>
-                    </div>
-                    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,marginBottom:12}}>
-                      {[["Leistung",b.service],["Fachkraft",b.specialist],["Datum",b.date],["Zeit",b.time]].map(([k,v])=>(
-                        <div key={k}><div style={{fontSize:10,color:"#A89BB0",fontWeight:600}}>{k.toUpperCase()}</div><div style={{fontSize:13,fontWeight:600,color:"#1C1B1F",marginTop:1}}>{v}</div></div>
-                      ))}
-                    </div>
-                    {!cancelled&&(
-                      <div style={{display:"flex",gap:8}}>
-                        <button className="fab-ghost" style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:6}} onClick={()=>{setActiveBooking(b);setRebookDay(null);setRebookTime(null);setModal("rebook");}}>
-                          <RefreshCw size={14}/> Umbuchen
-                        </button>
-                        <button className="fab-red" style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:6}} onClick={()=>{setActiveBooking(b);setModal("cancel");}}>
-                          <Trash2 size={14}/> Stornieren
-                        </button>
+                  <div key={st.id} style={{marginBottom:22}}>
+                    {/* Mitarbeiter-Kopf */}
+                    <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
+                      <div style={{width:38,height:38,borderRadius:12,background:st.color,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800,fontSize:15,color:st.accent}}>{st.name[0]}</div>
+                      <div style={{flex:1}}>
+                        <div style={{fontWeight:800,fontSize:15,color:"#1C1B1F"}}>{st.name}</div>
+                        <div style={{fontSize:12,color:"#79607A"}}>{st.role}</div>
                       </div>
-                    )}
+                      <div style={{background:st.color,borderRadius:10,padding:"4px 10px",fontSize:12,fontWeight:700,color:st.accent}}>{active.length} Termin{active.length===1?"":"e"}</div>
+                    </div>
+
+                    {list.length===0&&<div style={{fontSize:13,color:"#A89BB0",padding:"4px 2px 8px"}}>Keine Termine.</div>}
+                    {list.map(b=>{
+                      const cancelled=b.status==="cancelled";
+                      return(
+                        <div key={b.id} className="bk-card" style={{opacity:cancelled?0.55:1,borderLeft:`3px solid ${st.accent}`}}>
+                          <div style={{display:"flex",justifyContent:"space-between",marginBottom:10}}>
+                            <div style={{fontWeight:800,fontSize:15,color:"#1C1B1F"}}>{b.client}</div>
+                            <span style={{background:cancelled?"#F3F4F6":b.status==="confirmed"?"#D1FAE5":"#FEF3C7",color:cancelled?"#6B7280":b.status==="confirmed"?"#065F46":"#92400E",borderRadius:8,padding:"3px 10px",fontSize:11,fontWeight:700}}>
+                              {cancelled?"Storniert":b.status==="confirmed"?"Bestätigt":"Ausstehend"}
+                            </span>
+                          </div>
+                          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6,marginBottom:12}}>
+                            {[["Leistung",b.service],["Datum",b.date],["Zeit",b.time],["Dauer",`${b.dur} Min`]].map(([k,v])=>(
+                              <div key={k}><div style={{fontSize:10,color:"#A89BB0",fontWeight:600}}>{k.toUpperCase()}</div><div style={{fontSize:13,fontWeight:600,color:"#1C1B1F",marginTop:1}}>{v}</div></div>
+                            ))}
+                          </div>
+                          {!cancelled&&(
+                            <div style={{display:"flex",gap:8}}>
+                              <button className="fab-ghost" style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:6}} onClick={()=>{setActiveBooking(b);setRebookDay(null);setRebookTime(null);setModal("rebook");}}>
+                                <RefreshCw size={14}/> Umbuchen
+                              </button>
+                              <button className="fab-red" style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",gap:6}} onClick={()=>{setActiveBooking(b);setModal("cancel");}}>
+                                <Trash2 size={14}/> Stornieren
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 );
               })}
@@ -630,7 +699,7 @@ export default function HautgefuehlApp(){
                 <div style={{fontSize:11,fontWeight:700,color:"#A89BB0",marginBottom:14,letterSpacing:1}}>DATUM WÄHLEN</div>
                 <MiniCal year={nb.calY} month={nb.calM} setYear={y=>setNb({...nb,calY:y})} setMonth={m=>setNb({...nb,calM:m})} selDay={nb.day} setSelDay={d=>setNb({...nb,day:d,time:""})}/>
               </div>
-              {nb.day&&(()=>{const svc=SERVICES.find(s=>s.id===parseInt(nb.svcId));const cat=CATEGORIES.find(c=>c.id===nb.catId);const slots=availTimes(nb.calY,nb.calM,nb.day,svc?.dur||60,cat?.specialist,bookings);return(
+              {nb.day&&(()=>{const svc=services.find(s=>s.id===parseInt(nb.svcId));const cat=CATEGORIES.find(c=>c.id===nb.catId);const slots=availTimes(nb.calY,nb.calM,nb.day,svc?.dur||60,cat?.specialist,bookings);return(
                 <div style={{marginBottom:16,animation:"fadeIn 0.2s ease"}}>
                   <div style={{fontSize:11,fontWeight:700,color:"#A89BB0",marginBottom:10,letterSpacing:1}}>UHRZEIT</div>
                   {slots.length===0&&<div style={{fontSize:13,color:"#A89BB0"}}>Keine freien Zeiten an diesem Tag.</div>}
@@ -689,20 +758,31 @@ export default function HautgefuehlApp(){
 
           {/* LEISTUNGEN */}
           {proTab==="services"&&(
-            <div>
-              {CATEGORIES.map(cat=>{const Ic=cat.icon;return(
+            <div className="ani">
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
+                <div style={{fontFamily:"Cormorant Garamond,serif",fontSize:24,color:"#2D1A27"}}>Leistungen</div>
+                <button className="chip" style={{display:"flex",alignItems:"center",gap:6}} onClick={()=>openNewSvc("laser")}>
+                  <PlusCircle size={14}/> Neue Leistung
+                </button>
+              </div>
+              {CATEGORIES.map(cat=>{const Ic=cat.icon;const list=services.filter(s=>s.cat===cat.id);return(
                 <div key={cat.id} style={{marginBottom:22}}>
                   <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
                     <div style={{width:30,height:30,borderRadius:10,background:cat.color,display:"flex",alignItems:"center",justifyContent:"center"}}><Ic size={14} color={cat.accent}/></div>
                     <div style={{fontWeight:700,fontSize:14,color:"#1C1B1F"}}>{cat.name}</div>
                     <div style={{fontSize:12,color:"#9B6B90",marginLeft:"auto"}}>{cat.specialist}</div>
                   </div>
-                  {SERVICES.filter(s=>s.cat===cat.id).map(s=>(
-                    <div key={s.id} className="card" style={{padding:"12px 14px",marginBottom:6,display:"flex",alignItems:"center",gap:12}}>
-                      <div style={{flex:1}}><div style={{fontWeight:600,fontSize:13,color:"#1C1B1F"}}>{s.name}</div><div style={{fontSize:11,color:"#79607A"}}>{s.dur} Min</div></div>
-                      <div style={{fontWeight:800,fontSize:15,color:cat.accent}}>{s.price}€</div>
+                  {list.map(s=>(
+                    <div key={s.id} className="card" style={{padding:"12px 14px",marginBottom:6,display:"flex",alignItems:"center",gap:10}}>
+                      <div style={{flex:1,minWidth:0}}><div style={{fontWeight:600,fontSize:13,color:"#1C1B1F"}}>{s.name}</div><div style={{fontSize:11,color:"#79607A"}}>{s.dur} Min</div></div>
+                      <div style={{fontWeight:800,fontSize:15,color:cat.accent,flexShrink:0}}>{s.price}€</div>
+                      <button onClick={()=>openEditSvc(s)} style={{background:"#F3EDF7",border:"none",borderRadius:10,width:32,height:32,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",flexShrink:0}}><Edit3 size={14} color="#6B2F5E"/></button>
+                      <button onClick={()=>deleteSvc(s.id)} style={{background:"#FEE2E2",border:"none",borderRadius:10,width:32,height:32,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",flexShrink:0}}><Trash2 size={14} color="#DC2626"/></button>
                     </div>
                   ))}
+                  <button onClick={()=>openNewSvc(cat.id)} style={{width:"100%",background:"transparent",border:`1.5px dashed ${cat.accent}55`,borderRadius:14,padding:"10px",fontSize:13,fontWeight:600,color:cat.accent,cursor:"pointer",fontFamily:"inherit",display:"flex",alignItems:"center",justifyContent:"center",gap:6,marginTop:2}}>
+                    <PlusCircle size={14}/> Leistung in „{cat.name}" hinzufügen
+                  </button>
                 </div>
               );})}
             </div>
@@ -782,6 +862,28 @@ export default function HautgefuehlApp(){
           <div style={{fontSize:12,color:"#166534"}}>Die Aktion wird sofort als Banner auf der Startseite für alle Kunden sichtbar, wenn sie aktiv ist.</div>
         </div>
         <button className="fab-sm" onClick={savePromo} style={{opacity:np.title&&np.text?1:0.4}}>{editPromoId?"Änderungen speichern":"Aktion veröffentlichen"}</button>
+      </Modal>
+
+      {/* ── MODAL: LEISTUNG ── */}
+      <Modal open={modal==="svc"} onClose={()=>setModal(null)} title={editSvcId?"Leistung bearbeiten":"Neue Leistung"}>
+        <div style={{display:"flex",flexDirection:"column",gap:10,marginBottom:16}}>
+          <input placeholder="Name der Leistung *" value={svcForm.name} onChange={e=>setSvcForm({...svcForm,name:e.target.value})}/>
+          <select value={svcForm.cat} onChange={e=>setSvcForm({...svcForm,cat:e.target.value})} style={{appearance:"none",WebkitAppearance:"none"}}>
+            <option value="">Bereich wählen *</option>
+            {CATEGORIES.map(c=><option key={c.id} value={c.id}>{c.name} ({c.specialist})</option>)}
+          </select>
+          <div style={{display:"flex",gap:10}}>
+            <div style={{flex:1}}>
+              <div style={{fontSize:11,fontWeight:700,color:"#A89BB0",marginBottom:6,letterSpacing:0.5}}>PREIS (€)</div>
+              <input placeholder="z.B. 95" type="number" value={svcForm.price} onChange={e=>setSvcForm({...svcForm,price:e.target.value})}/>
+            </div>
+            <div style={{flex:1}}>
+              <div style={{fontSize:11,fontWeight:700,color:"#A89BB0",marginBottom:6,letterSpacing:0.5}}>DAUER (MIN)</div>
+              <input placeholder="z.B. 60" type="number" value={svcForm.dur} onChange={e=>setSvcForm({...svcForm,dur:e.target.value})}/>
+            </div>
+          </div>
+        </div>
+        <button className="fab-sm" onClick={saveSvc} style={{opacity:svcForm.name&&svcForm.price&&svcForm.dur&&svcForm.cat?1:0.4}}>{editSvcId?"Änderungen speichern":"Leistung hinzufügen"}</button>
       </Modal>
     </div>
   );

@@ -215,3 +215,34 @@ Falls ihr schon Buchungen irgendwo habt:
 ---
 
 **Schema zuletzt aktualisiert:** 09.06.2026
+
+---
+
+## 👩‍💼 Sheet 6: "Staff" (Mitarbeiter – dynamisch erweiterbar)
+
+Mitarbeiter werden über diese Tabelle angelegt und erweitert – **ohne Code-Änderung**. Neue Einträge erscheinen automatisch im Termine-Filter, in der Mitarbeiter-Zuordnung und als wählbare Fachkraft.
+
+| Spalte | Typ | Pflicht | Beschreibung | Beispiel |
+|--------|-----|---------|-------------|----------|
+| **A** ID | Number | ✅ | Eindeutig | 1 |
+| **B** Name | Text | ✅ | Vorname/Anzeigename | Regina |
+| **C** Role | Text | ✅ | Bereich/Rolle | Laser & Tattoo |
+| **D** CategoryId | Text | ✅ | laser/wimpern/naegel | laser |
+| **E** Color | Text | ❌ | Akzentfarbe (Hex) | #9333EA |
+| **F** Active | Checkbox | ✅ | Aktiv im Betrieb | ✓ |
+| **G** Email | Email | ❌ | Kontakt (optional) | regina@... |
+| **H** Notes | Text | ❌ | Interne Notizen | Teilzeit Mo–Mi |
+
+### Beispiel
+```
+ID | Name   | Role             | CategoryId | Color   | Active | Email        | Notes
+1  | Regina | Laser & Tattoo   | laser      | #9333EA | ✓      | regina@...   | -
+2  | Selma  | Wimpern & Gesicht| wimpern    | #DB2777 | ✓      | selma@...    | -
+3  | Anna   | Nägel & Fuß      | naegel     | #0284C7 | ✓      | anna@...     | -
+```
+
+### App-Verhalten
+- Die App lädt `staff` aus diesem Sheet (statt fester Liste).
+- Termine werden über das Feld `Specialist` (= Staff.Name) zugeordnet.
+- **Empfehlung:** Eine Mitarbeiterin nie löschen, sondern `Active=false` setzen, damit alte Termine zuordenbar bleiben.
+- Mehrere Mitarbeiter pro Kategorie sind möglich (z. B. zwei Personen für „Nägel").

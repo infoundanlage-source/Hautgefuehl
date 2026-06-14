@@ -64,6 +64,12 @@ function doGet(e) {
         .createTextOutput(JSON.stringify({success: true, bookings: bookings}))
         .setMimeType(ContentService.MimeType.JSON);
         
+    } else if (action === "getStaff") {
+      const staff = getStaff();
+      return ContentService
+        .createTextOutput(JSON.stringify({success: true, staff: staff}))
+        .setMimeType(ContentService.MimeType.JSON);
+        
     } else if (action === "getPromos") {
       const promos = getActivePromos();
       return ContentService
@@ -334,6 +340,31 @@ function buildGoogleCalendarLink(booking) {
 function formatDate(dateStr) {
   const [year, month, day] = dateStr.split('-');
   return day + "." + month + "." + year;
+}
+
+
+/**
+ * Gets all active staff members from the "Staff" sheet
+ * Lets you add/extend employees without touching the code.
+ */
+function getStaff() {
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName("Staff");
+  const data = sheet.getDataRange().getValues();
+  const staff = [];
+  for (let i = 1; i < data.length; i++) { // Skip header
+    const row = data[i];
+    if (row[5]) { // Active checkbox (column F)
+      staff.push({
+        id: row[0],
+        name: row[1],
+        role: row[2],
+        cat: row[3],
+        color: row[4],
+        email: row[6] || ""
+      });
+    }
+  }
+  return staff;
 }
 
 // ─────────────────────────────────────────────────────────
