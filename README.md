@@ -2,7 +2,9 @@
 
 Eine moderne React/JSX Beauty-Salon-Buchungsapp für **Hautgefühl** in Warburg, Deutschland. 
 
-**Status:** MVP (Minimally Viable Product) – Frontend 100%, Google Sheets/Apps Script Integration in Vorbereitung.
+**Testphase · 26.12.2026** — [Anforderungen, Teamrechte, Datenschutz und offene Fehler](docs/PROJEKTNOTIZEN-2026-12-26.md) · [App-Check mit Entwürfen](docs/Hautgefuehl-App-Check.pdf)
+
+Die Hostingentscheidung ist offen. Die Google-Vorlage ist für Testdaten gedacht. Warteliste und Instagram-Anbindung aus den frühen Entwürfen entfallen.
 
 ---
 
